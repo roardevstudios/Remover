@@ -1,6 +1,6 @@
 # ClearCut
 
-A private, static, in-browser video toolkit for **videos you own or have permission to edit**. Mark a small overlay (such as a corner logo), **remove it by filling the area in from its surroundings** (or blur, pixelate or cover it), and export — all on your device. No server, no account, no AI service, no build step, no dependencies.
+A private, static, in-browser video toolkit for **videos you own or have permission to edit**. Mark a small overlay (such as a corner logo) — or let **Auto mode** find it — then **remove it by filling the area in from its surroundings** (or blur, pixelate or cover it), and export. Processing happens on your device. No server, no account, no build step, no dependencies. An optional, off-by-default Gemini check is the only feature that sends anything off the device (3 small frames, only if you enable it).
 
 ## What it does
 
@@ -13,6 +13,14 @@ A private, static, in-browser video toolkit for **videos you own or have permiss
    - **Blur**, **Pixelate**, **Solid cover** (matching the surroundings or a chosen colour).
 
 The UI is designed phone-first (large touch targets, sticky preview, bottom action bar, no horizontal scrolling) and scales up to tablet and desktop. Tested at 320, 360, 820 and 1366 px widths in Chromium.
+
+### Auto mode, the local model and Gemini
+
+- **Auto remove** (step 2) runs: local frame analysis → candidate boxes → ranking by the on-device model → (optional) Gemini double-check → picks the best box, selects **Remove**, and opens the preview. It never exports by itself; you review with *Hold to see original* first.
+- **Precise mask:** when a candidate comes from the detector, Remove repaints only the detected logo pixels (plus a small margin) instead of the whole rectangle, which keeps more of the real background. Editing the box by hand switches back to full-box fill.
+- **Local model that improves with use (`brain.js`)**: a small logistic-regression scorer over features such as edge proximity, size, aspect, edge persistence, learned position prior and similarity to remembered marks. When you export, it trains on the box you actually used (candidates that match are positives, the others negatives; a manual box becomes a positive example), updates a position heat-map (per portrait/landscape/square), and stores a 24×24 edge-pattern "template" of the mark so the same logo is proposed again next time. It stores only numbers in `localStorage` — never video, frames or images — can be switched off (*Learn from jobs I export*) and reset in the *AI assist & learning* panel. It is a small online learner, not a neural network: expect it to get better at *your* repeat watermarks, not to gain general vision ability. Its status line shows how often its top suggestion matched your final box.
+- **Gemini double-check (`ai.js`, optional, off by default):** enter your own Gemini API key in the *AI assist* panel and tick *Use Gemini*. ClearCut then sends **3 JPEG still frames (max 768 px) from the current video** to Google's Gemini API and asks for bounding boxes of persistent overlays. Gemini's boxes are snapped to the locally detected pixels when possible and boost agreeing local candidates; they are never trusted blindly. Don't use this on private or sensitive video; Google's terms and data handling apply to what is sent. The key is stored in `sessionStorage` (cleared when the tab closes) or, if you tick *Remember*, in `localStorage`; it is sent only to `generativelanguage.googleapis.com` in the `x-goog-api-key` header. **Never commit an API key to this repository** — it's a public static site, so anything in the code is public. Consider restricting your key by HTTP referrer in Google AI Studio.
+- Gemini calls have not been exercised against the live API in the test environment (the code path is covered by a mocked endpoint); error cases (bad key, quota, offline, malformed answer) show plain-language messages and fall back to local detection.
 
 ## Honest limitations
 
@@ -35,7 +43,7 @@ The UI is designed phone-first (large touch targets, sticky preview, bottom acti
 
 ## Privacy
 
-Video files and frames stay on your device: they are read via object URLs, drawn to local canvases and saved by your browser. There is no analytics, no upload, and no AI provider. System fonts only (no font CDN). The only network activity is what you explicitly trigger: fetching a direct video link you enter, or clicking the optional TikTok embed.
+By default video files and frames stay on your device: they are read via object URLs, drawn to local canvases and saved by your browser. There is no analytics and no upload. System fonts only (no font CDN). Network activity happens only when you trigger it: fetching a direct video link you enter, clicking the optional TikTok embed, or enabling the optional Gemini check (3 small frames sent to Google). The learning feature stores small numeric patterns locally and can be disabled or reset.
 
 ## Run locally
 
@@ -53,7 +61,10 @@ Open `index.html` in a modern browser, or serve the folder: `python3 -m http.ser
 | --- | --- |
 | `index.html` | Markup for the three-step flow |
 | `styles.css` | Mobile-first styles |
-| `app.js` | Loading, region selection, detection, effects, link handling, export |
+| `app.js` | Loading, region selection, detection pipeline, effects (incl. inpainting), link handling, export |
+| `brain.js` | On-device learner (scorer, heat-map, remembered marks) |
+| `ai.js` | Optional Gemini client and key handling |
+| `DESIGN.md` | Design reference the styles follow |
 
 ## Browser support notes
 

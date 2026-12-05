@@ -17,6 +17,9 @@ const state = {
   busy: null,          // 'load' | 'detect' | 'export' | null
   abort: null,
   exportUrl: null,
+  analysis: null,      // last local analysis for this video
+  cands: [],           // last ranked suggestions
+  mask: null,          // pixel mask for the current region (precise Remove)
 };
 
 /* ---------------------------------------------------------------- helpers */
@@ -145,7 +148,7 @@ $('#replace').onclick = () => { showTab('file'); $('#file').click(); };
 const EXT_RE = /\.(mp4|m4v|mov|webm|ogv|ogg|mkv)(\?|#|$)/i;
 
 function resetForNewVideo() {
-  state.region = null;
+  state.region = null; state.mask = null; state.analysis = null; state.cands = [];
   state.canProcess = false;
   state.loaded = false;
   clearExportResult();
@@ -261,8 +264,9 @@ function syncSel() {
   if (state.step === 2) syncUI();
   const s = $$('#steps button'); s[2].disabled = !state.canProcess || !r || !!state.busy;
 }
-function setRegion(r) {
-  r = { ...r };
+function setRegion(r, mask = null) {
+  r = { ...r }; state.mask = mask;
+  $('#preciseRow').hidden = !mask;
   r.w = clamp(r.w, MIN, 1); r.h = clamp(r.h, MIN, 1);
   r.x = clamp(r.x, 0, 1 - r.w); r.y = clamp(r.y, 0, 1 - r.h);
   state.region = r; syncSel(); schedulePreview();
@@ -344,6 +348,7 @@ function fxSettings() {
     pad: +$('#pad').value / 100,
     auto: $('#autoColor').checked,
     color: $('#color').value,
+    mask: state.mask && $('#precise').checked ? state.mask : null,
   };
 }
 
@@ -367,7 +372,8 @@ function ringColor(ctx, x, y, w, h, W, H) {
  * 3) grain matched to the surrounding noise so the patch doesn't look flat.
  * This synthesises plausible content; it cannot recover what was under the mark.
  */
-function inpaint(ctx, x, y, w, h, W, H, pad) {
+function inpaint(ctx, x, y, w, h, W, H, pad, mask) {
+  if (mask) pad = 0; // the mask already carries a margin
   const px = Math.round(w * pad), py = Math.round(h * pad);
   x = clamp(x - px, 0, W - 2); y = clamp(y - py, 0, H - 2);
   w = clamp(w + 2 * px, 2, W - x); h = clamp(h + 2 * py, 2, H - y);
@@ -409,12 +415,21 @@ function inpaint(ctx, x, y, w, h, W, H, pad) {
     }
   }
   // 3) grain + write back
+  const maskAlpha = (i, j) => {
+    if (!mask) return 1;
+    const u = ((x + i + 0.5) / W - mask.rect.x) / mask.rect.w * mask.w - 0.5, v = ((y + j + 0.5) / H - mask.rect.y) / mask.rect.h * mask.h - 0.5;
+    const g = (a, b) => (a < 0 || b < 0 || a >= mask.w || b >= mask.h ? 0 : mask.data[b * mask.w + a]);
+    const u0 = Math.floor(u), v0 = Math.floor(v), fu = u - u0, fv = v - v0;
+    return g(u0, v0) * (1 - fu) * (1 - fv) + g(u0 + 1, v0) * fu * (1 - fv) + g(u0, v0 + 1) * (1 - fu) * fv + g(u0 + 1, v0 + 1) * fu * fv;
+  };
   const img = ctx.createImageData(w, h), seed = (Math.random() * 1e9) | 0;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     let n = (Math.imul(i * 73856093 ^ j * 19349663 ^ seed, 2654435761) >>> 0) / 4294967296 - 0.5;
     n *= 2 * grain;
     const o = (j * w + i) * 3, d = (j * w + i) * 4;
-    img.data[d] = out[o] + n; img.data[d + 1] = out[o + 1] + n; img.data[d + 2] = out[o + 2] + n; img.data[d + 3] = 255;
+    const a = maskAlpha(i, j);
+    img.data[d] = out[o] * a + (n + 0) * a + at(i, j, 0) * (1 - a); img.data[d + 1] = out[o + 1] * a + n * a + at(i, j, 1) * (1 - a);
+    img.data[d + 2] = out[o + 2] * a + n * a + at(i, j, 2) * (1 - a); img.data[d + 3] = 255;
   }
   ctx.putImageData(img, x, y);
 }
@@ -425,7 +440,7 @@ function renderFrame(ctx, src, W, H, region, fx) {
   if (!region) return;
   const x = Math.round(region.x * W), y = Math.round(region.y * H);
   const w = Math.max(2, Math.round(region.w * W)), hh = Math.max(2, Math.round(region.h * H));
-  if (fx.type === 'remove') { inpaint(ctx, x, y, w, hh, W, H, fx.pad); return; }
+  if (fx.type === 'remove') { inpaint(ctx, x, y, w, hh, W, H, fx.pad, fx.mask); return; }
   if (fx.type === 'cover') {
     ctx.fillStyle = fx.auto ? ringColor(ctx, x, y, w, hh, W, H) : fx.color;
     ctx.fillRect(x, y, w, hh);
@@ -512,59 +527,64 @@ function seekTo(t, signal) {
     video.currentTime = clamp(t, 0, Math.max(0, video.duration - 0.05));
   });
 }
+const pxRectOf = (r, an) => ({
+  x0: clamp(Math.floor(r.x * an.AW), 0, an.AW - 1), y0: clamp(Math.floor(r.y * an.AH), 0, an.AH - 1),
+  x1: clamp(Math.ceil((r.x + r.w) * an.AW) - 1, 0, an.AW - 1), y1: clamp(Math.ceil((r.y + r.h) * an.AH) - 1, 0, an.AH - 1),
+});
 
 /**
- * Heuristic: sample frames, compute per-pixel gradient magnitude, and keep the *low quantile over time*.
- * Edges that are present in (almost) every frame at the same place while the rest of the picture moves
- * are candidates for a persistent overlay. This is an estimate, not recognition.
+ * Step 1 — sample frames and measure, per pixel, how persistent the edges are over time
+ * (20th percentile of gradient across frames). Marks that stay put while the picture moves stand out.
  */
-async function detectOverlays({ signal, onProgress }) {
+async function analyseVideo({ signal, onProgress }) {
   const vw = video.videoWidth, vh = video.videoHeight;
-  const AW = 240, AH = Math.max(16, Math.round(AW * vh / vw));
+  const AW = 240, AH = Math.max(16, Math.round(AW * vh / vw)), N = AW * AH;
   const c = document.createElement('canvas'); c.width = AW; c.height = AH;
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  const K = clamp(Math.round(video.duration * 1.5), 8, 16), N = AW * AH;
+  const K = clamp(Math.round(video.duration * 1.5), 8, 16);
   const grads = [], lumas = [];
   for (let i = 0; i < K; i++) {
     await seekTo(video.duration * (0.04 + 0.92 * (i / (K - 1))), signal);
     ctx.drawImage(video, 0, 0, AW, AH);
-    const d = ctx.getImageData(0, 0, AW, AH).data;
-    const L = new Float32Array(N), G = new Float32Array(N);
+    const d = ctx.getImageData(0, 0, AW, AH).data, L = new Float32Array(N), G = new Float32Array(N);
     for (let p = 0; p < N; p++) L[p] = 0.299 * d[p * 4] + 0.587 * d[p * 4 + 1] + 0.114 * d[p * 4 + 2];
-    for (let y = 0; y < AH - 1; y++) for (let x = 0; x < AW - 1; x++) {
-      const p = y * AW + x; G[p] = Math.abs(L[p + 1] - L[p]) + Math.abs(L[p + AW] - L[p]);
-    }
+    for (let y = 0; y < AH - 1; y++) for (let x = 0; x < AW - 1; x++) { const p = y * AW + x; G[p] = Math.abs(L[p + 1] - L[p]) + Math.abs(L[p + AW] - L[p]); }
     grads.push(G); lumas.push(L);
     onProgress?.((i + 1) / K);
-    await new Promise(r => setTimeout(r)); // keep UI responsive
+    await new Promise(r => setTimeout(r));
   }
-  // how much does the picture change between samples?
   let motion = 0;
   for (let i = 1; i < K; i++) { let s = 0; for (let p = 0; p < N; p += 7) s += Math.abs(lumas[i][p] - lumas[i - 1][p]); motion += s / (N / 7); }
   motion /= K - 1;
-  if (motion < 3) return { items: [], reason: 'static', motion };
-
-  // persistence: 20th percentile of gradient over time
   const q = Math.floor(K * 0.2), pers = new Float32Array(N), tmp = new Float32Array(K);
   for (let p = 0; p < N; p++) { for (let i = 0; i < K; i++) tmp[i] = grads[i][p]; pers[p] = tmp.sort()[q]; }
-  const sorted = Float32Array.from(pers).sort();
-  const thr = Math.max(14, sorted[Math.floor(N * 0.97)]);
-  let mask = new Uint8Array(N);
-  for (let p = 0; p < N; p++) mask[p] = pers[p] >= thr ? 1 : 0;
-  // dilate to merge letter strokes into one blob
+  const thr = Math.max(14, Float32Array.from(pers).sort()[Math.floor(N * 0.97)]);
+  const mask = new Uint8Array(N); for (let p = 0; p < N; p++) mask[p] = pers[p] >= thr ? 1 : 0;
   const R = 3, dil = new Uint8Array(N);
-  for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) if (mask[y * AW + x]) {
+  for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) if (mask[y * AW + x])
     for (let yy = Math.max(0, y - R); yy <= Math.min(AH - 1, y + R); yy++) for (let xx = Math.max(0, x - R); xx <= Math.min(AW - 1, x + R); xx++) dil[yy * AW + xx] = 1;
-  }
-  // connected components
-  const seen = new Uint8Array(N), found = [], queue = new Int32Array(N);
+  return { AW, AH, N, K, pers, thr, mask, dil, motion, vw, vh, static: motion < 3 };
+}
+
+/** Pixel-accurate mask of the persistent edges inside rect (used so Remove only repaints the logo itself). */
+function cropMask(an, rect) {
+  const p = pxRectOf(rect, an), w = p.x1 - p.x0 + 1, h = p.y1 - p.y0 + 1, data = new Uint8Array(w * h);
+  let on = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = an.dil[(p.y0 + y) * an.AW + p.x0 + x]; data[y * w + x] = v; on += v; }
+  if (on < 6) return null;
+  return { w, h, data, rect: { x: p.x0 / an.AW, y: p.y0 / an.AH, w: w / an.AW, h: h / an.AH } };
+}
+
+/** Step 2 — connected components of the persistent-edge mask become candidate boxes. */
+function extractCandidates(an) {
+  const { AW, AH, N, pers, mask, dil } = an, seen = new Uint8Array(N), queue = new Int32Array(N), out = [];
   for (let s0 = 0; s0 < N; s0++) {
     if (!dil[s0] || seen[s0]) continue;
     let qh = 0, qt = 0; queue[qt++] = s0; seen[s0] = 1;
-    let x0 = AW, y0 = AH, x1 = 0, y1 = 0, area = 0, score = 0, strong = 0;
+    let x0 = AW, y0 = AH, x1 = 0, y1 = 0, strong = 0;
     while (qh < qt) {
       const p = queue[qh++], x = p % AW, y = (p / AW) | 0;
-      area++; if (mask[p]) { score += pers[p]; strong++; }
+      if (mask[p]) strong++;
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       for (const n of [p - 1, p + 1, p - AW, p + AW]) {
         if (n < 0 || n >= N || seen[n] || !dil[n]) continue;
@@ -574,53 +594,138 @@ async function detectOverlays({ signal, onProgress }) {
     }
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1, frac = (bw * bh) / N, ar = bw / bh;
     if (frac < 0.0015 || frac > 0.10 || ar > 10 || ar < 0.1 || strong < 12) continue;
-    // proximity to a frame edge makes a watermark more plausible
-    const cx = (x0 + x1) / 2 / AW, cy = (y0 + y1) / 2 / AH;
-    const edgeDist = Math.min(cx, 1 - cx, cy, 1 - cy);
-    const near = edgeDist < 0.2;
-    found.push({ x0, y0, x1, y1, score: score * (near ? 1.6 : 1), near, avg: score / strong, cx, cy });
+    const pad = 0.012;
+    const x = clamp(x0 / AW - pad, 0, 1), y = clamp(y0 / AH - pad * 1.6, 0, 1);
+    const rect = { x, y, w: clamp((x1 + 1) / AW + pad - x, MIN, 1 - x), h: clamp((y1 + 1) / AH + pad * 1.6 - y, MIN, 1 - y) };
+    out.push({ rect, source: 'detector', mask: cropMask(an, rect) });
   }
-  found.sort((a, b) => b.score - a.score);
-  const pad = 0.012;
-  const items = found.slice(0, 3).map(f => {
-    const x = clamp(f.x0 / AW - pad - R / AW * 0.5, 0, 1), y = clamp(f.y0 / AH - pad * 1.6, 0, 1);
-    const w = clamp((f.x1 + 1) / AW + pad - x, MIN, 1 - x), hh = clamp((f.y1 + 1) / AH + pad * 1.6 - y, MIN, 1 - y);
-    const vert = f.cy < 0.5 ? 'top' : 'bottom', horiz = f.cx < 0.5 ? 'left' : 'right';
-    return { region: { x, y, w, h: hh }, where: `${vert} ${horiz}`, near: f.near, confidence: f.near && f.avg > thr * 1.6 ? 'medium' : 'low' };
-  });
-  return { items, reason: items.length ? 'ok' : 'none', motion };
+  return out;
 }
 
-$('#detect').onclick = async () => {
+async function captureFrames(signal) {
+  const frames = [], c = document.createElement('canvas'), sc = Math.min(1, 768 / Math.max(video.videoWidth, video.videoHeight));
+  c.width = Math.round(video.videoWidth * sc); c.height = Math.round(video.videoHeight * sc);
+  for (const f of [0.2, 0.5, 0.8]) {
+    await seekTo(video.duration * f, signal);
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    frames.push(c.toDataURL('image/jpeg', 0.7).split(',')[1]);
+  }
+  return frames;
+}
+
+const geminiOn = () => $('#useGemini').checked && !!AI.getKey();
+
+/** Full pipeline: local analysis → candidates → remembered marks → (optional) Gemini → ranked list. */
+async function findOverlays({ signal, onPhase }) {
+  const an = await analyseVideo({ signal, onProgress: f => onPhase(f * 0.7, `Analysing frames on this device… ${Math.round(f * 100)}%`) });
+  state.analysis = an;
+  const cands = an.static ? [] : extractCandidates(an);
+  for (const t of Brain.templateCandidates(an))
+    if (!cands.some(c => Brain.iou(c.rect, t.rect) > 0.5)) cands.push({ rect: t.rect, source: 'memory', mask: cropMask(an, t.rect) });
+  const rank = c => { c.f = Brain.features(an, c.rect).f; c.score = Brain.score(c.f); return c; };
+  cands.forEach(rank);
+
+  let note = '';
+  if (geminiOn()) {
+    try {
+      onPhase(0.75, 'Sending 3 small frames to Gemini…');
+      const frames = await captureFrames(signal);
+      const boxes = await AI.detect({ frames, signal });
+      for (const g of boxes) {
+        const hit = cands.find(c => Brain.iou(c.rect, g.rect) > 0.2);
+        if (hit) { hit.score = Math.min(1, hit.score + 0.25); hit.source += '+gemini'; hit.label = g.label; continue; }
+        // snap Gemini's coarse box to the persistent pixels inside it, when there are any
+        const e = { x: g.rect.x - g.rect.w * 0.15, y: g.rect.y - g.rect.h * 0.15, w: g.rect.w * 1.3, h: g.rect.h * 1.3 };
+        const p = pxRectOf(e, an); let bx0 = an.AW, by0 = an.AH, bx1 = 0, by1 = 0, n = 0;
+        for (let y = p.y0; y <= p.y1; y++) for (let x = p.x0; x <= p.x1; x++) if (an.mask[y * an.AW + x]) { n++; bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
+        let rect = g.rect, source = 'gemini';
+        if (n >= 8) {
+          const x = clamp(bx0 / an.AW - 0.012, 0, 1), y = clamp(by0 / an.AH - 0.02, 0, 1);
+          rect = { x, y, w: clamp((bx1 + 1) / an.AW + 0.012 - x, MIN, 1 - x), h: clamp((by1 + 1) / an.AH + 0.02 - y, MIN, 1 - y) }; source = 'gemini+detector';
+        }
+        const c = rank({ rect, source, label: g.label, mask: n >= 8 ? cropMask(an, rect) : null });
+        c.score = Math.min(1, c.score + 0.25 * g.confidence + 0.1); cands.push(c);
+      }
+      if (!boxes.length) note = 'Gemini saw no persistent overlay.';
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      note = e.message;
+    }
+  }
+  // de-duplicate overlapping boxes, keep the best score
+  cands.sort((a, b) => b.score - a.score);
+  const kept = [];
+  for (const c of cands) if (!kept.some(k => Brain.iou(k.rect, c.rect) > 0.5)) kept.push(c);
+  state.cands = kept.slice(0, 4);
+  return { cands: state.cands, an, note, reason: !kept.length ? (an.static ? 'static' : 'none') : 'ok' };
+}
+
+const SRC_LABEL = { detector: 'detector', memory: 'remembered', gemini: 'Gemini', 'gemini+detector': 'Gemini + detector' };
+const srcLabel = s => s.split('+').filter((v, i, a) => a.indexOf(v) === i).map(v => SRC_LABEL[v] || v).join(' + ').replace('detector + gemini', 'detector + Gemini').replace('remembered + gemini', 'remembered + Gemini');
+const whereOf = r => `${r.y + r.h / 2 < 0.5 ? 'top' : 'bottom'} ${r.x + r.w / 2 < 0.5 ? 'left' : 'right'}`;
+
+/** mode 'suggest': list suggestions; mode 'auto': pick the best, switch to Remove and open the preview. */
+async function runFind(mode) {
   if (!state.canProcess || state.busy) return;
   const ac = new AbortController(); state.abort = ac; state.busy = 'detect'; syncUI();
-  const box = $('#detectProgress'), resume = video.currentTime, btn = $('#detect');
-  btn.disabled = true; video.pause();
-  setProgress(box, 0, 'Sampling frames on this device…');
+  const box = $(mode === 'auto' ? '#autoProgress' : '#detectProgress'), resume = video.currentTime;
+  $$('#detect,#auto').forEach(b => (b.disabled = true)); video.pause();
+  let result = null;
+  setProgress(box, 0, 'Starting…');
   try {
-    const res = await detectOverlays({ signal: ac.signal, onProgress: f => setProgress(box, f, `Analysing frames… ${Math.round(f * 100)}%`) });
-    const list = $('#suggestions'); list.replaceChildren();
-    if (res.reason === 'static') {
-      notify('The picture barely changes between frames, so a fixed overlay can\'t be told apart from the scene. Place the box by hand instead.', 'err');
-    } else if (!res.items.length) {
-      notify('No small persistent overlay found. It may be faint, animated or moving — place the box by hand instead.', 'err');
-    } else {
-      res.items.forEach((it, i) => {
-        const b = h('button', { type: 'button', class: 'chip', onclick: () => { markManual(); b.classList.add('active'); setRegion(it.region); } },
-          h('span', {}, `Suggestion ${i + 1} · ${it.where}`), h('small', {}, `${it.confidence} confidence`));
-        list.append(b);
-      });
-      list.hidden = false;
-      $('.chip', list).click();
-      notify(`Found ${res.items.length} possible region${res.items.length > 1 ? 's' : ''}. This is an estimate — check the yellow box and adjust it.`, 'ok');
-    }
+    result = await findOverlays({ signal: ac.signal, onPhase: (f, t) => setProgress(box, f, t) });
   } catch (e) {
-    notify(e.name === 'AbortError' ? 'Suggestion cancelled.' : 'Couldn\'t analyse this video: ' + e.message + '. You can still place the box by hand.', e.name === 'AbortError' ? '' : 'err');
+    notify(e.name === 'AbortError' ? 'Cancelled.' : 'Couldn\'t analyse this video: ' + e.message + ' You can still place the box by hand.', e.name === 'AbortError' ? '' : 'err');
   } finally {
     try { await seekTo(resume); } catch { /* ignore */ }
-    hideProgress(box); btn.disabled = false; state.busy = null; state.abort = null; syncUI();
+    hideProgress(box); $$('#detect,#auto').forEach(b => (b.disabled = false)); state.busy = null; state.abort = null; syncUI();
   }
+  if (!result) return;
+  const list = $('#suggestions'); list.replaceChildren();
+  if (!result.cands.length) {
+    const why = result.reason === 'static' ? 'The picture barely changes between frames, so a fixed overlay can\'t be told apart from the scene.' : 'No small persistent overlay was found. It may be faint, animated or moving.';
+    notify(why + ' Place the box by hand instead.' + (result.note ? ' ' + result.note : ''), 'err');
+    if (mode === 'auto' && state.step !== 2) goStep(2);
+    return;
+  }
+  result.cands.forEach((it, i) => {
+    const b = h('button', { type: 'button', class: 'chip', onclick: () => { markManual(); b.classList.add('active'); setRegion(it.rect, it.mask); } },
+      h('span', {}, `${i + 1} · ${whereOf(it.rect)} · ${srcLabel(it.source)}`), h('small', {}, `score ${Math.min(95, Math.round(it.score * 100))}%`));
+    list.append(b);
+  });
+  list.hidden = false;
+  $('.chip', list).click();
+  const extra = result.note ? ' ' + result.note : '';
+  if (mode === 'auto') {
+    $('input[name=fx][value=remove]').checked = true; $('input[name=fx]:checked').dispatchEvent(new Event('change'));
+    goStep(3);
+    notify(`Auto mode chose the ${whereOf(result.cands[0].rect)} area (${srcLabel(result.cands[0].source)}). It's an estimate — press and hold "Hold to see original" to compare, or go Back to adjust.${extra}`, 'ok');
+  } else {
+    notify(`Found ${result.cands.length} possible region${result.cands.length > 1 ? 's' : ''}. Scores are the model's estimate, not certainty — check the box and adjust it.${extra}`, 'ok');
+  }
+}
+$('#detect').onclick = () => runFind('suggest');
+$('#auto').onclick = () => runFind('auto');
+
+/* ---- AI assist & learning panel ---- */
+function renderBrain() {
+  const s = Brain.stats();
+  $('#brainStat').textContent = s.jobs
+    ? `Learned from ${s.jobs} job${s.jobs > 1 ? 's' : ''} · top suggestion matched ${s.hits}/${s.tries}${s.recent != null ? ` (recent ${Math.round(s.recent * 100)}%)` : ''} · ${s.templates} remembered mark${s.templates === 1 ? '' : 's'}`
+    : 'No jobs learned yet. It starts with built-in defaults and improves each time you export.';
+  const has = !!AI.getKey();
+  $('#keyState').textContent = has ? 'Key saved in this browser' + (AI.remembered() ? ' (remembered)' : ' (this session only)') : 'No key saved';
+  $('#useGemini').disabled = !has; if (!has) $('#useGemini').checked = false;
+  $('#keyRemove').hidden = !has; $('#aiKey').value = '';
+}
+$('#keySave').onclick = () => {
+  const k = $('#aiKey').value.trim();
+  if (k.length < 20 || /\s/.test(k)) { notify('That doesn\'t look like an API key. Paste the whole key without spaces.', 'err'); return; }
+  AI.setKey(k, $('#keyRemember').checked); renderBrain(); notify('Key saved in this browser only.', 'ok');
 };
+$('#keyRemove').onclick = () => { AI.clearKey(); renderBrain(); notify('Key removed from this browser.'); };
+$('#brainReset').onclick = () => { if (confirm('Forget everything the local model has learned?')) { Brain.reset(); renderBrain(); notify('Local model reset.'); } };
+renderBrain();
 
 /* ------------------------------------------------------------ export */
 const MP4_CANDIDATES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'];
@@ -750,7 +855,10 @@ async function startExport() {
       h('p', { class: 'fine' }, 'Exports are saved by your browser; nothing was uploaded. The original file is unchanged.'));
     res.hidden = false;
     res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    notify('Export finished.', 'ok');
+    if ($('#learnOn').checked) {
+      try { Brain.learn({ an: state.analysis, cands: state.cands, final: region, vw: video.videoWidth, vh: video.videoHeight }); renderBrain(); } catch { /* learning is best-effort */ }
+      notify('Export finished. The local model learned from this job.', 'ok');
+    } else notify('Export finished.', 'ok');
   } catch (e) {
     finished = true;
     try { if (rec && rec.state !== 'inactive') rec.stop(); } catch { /* ignore */ }

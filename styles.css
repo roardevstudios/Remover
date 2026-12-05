@@ -185,3 +185,17 @@ input[type=color]{width:100%;height:var(--tap);background:var(--soft);border:1px
   .corners,.grow{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* AI assist panel */
+details.ai{padding:0}
+details.ai summary{list-style:none;cursor:pointer;min-height:var(--tap);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 24px;font:400 12px/16px var(--mono);letter-spacing:1.4px;text-transform:uppercase;color:var(--mute)}
+details.ai summary::-webkit-details-marker{display:none}
+details.ai summary::after{content:"+";font-size:18px;color:var(--ink);margin-left:auto}
+details.ai[open] summary::after{content:"−"}
+details.ai[open] summary{border-bottom:1px solid var(--hair)}
+details.ai>:not(summary){margin-left:24px;margin-right:24px}
+details.ai>.fine:first-of-type{margin-top:16px}
+details.ai>*:last-child{margin-bottom:24px}
+details.ai hr{border:0;border-top:1px solid var(--hair);margin:16px 24px}
+.field span{text-transform:none;letter-spacing:0;font-family:var(--sans);color:var(--mute)}
+.linkrow input[type=password]{letter-spacing:2px}

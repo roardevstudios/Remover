@@ -27,7 +27,7 @@
       <div class="empty" id="stageEmpty">
         <div class="empty-icon" aria-hidden="true">▶</div>
         <h2>No video yet</h2>
-        <p>Add a video you own or have permission to edit. It opens right here and is never uploaded.</p>
+        <p>Add a video you own or have permission to edit. It opens right here and stays on your device.</p>
       </div>
 
       <div id="stageWrap" hidden>
@@ -62,8 +62,8 @@
         <div class="hero">
           <span class="eyebrow">Watermark remover / on-device</span>
           <h1>Remove a logo from your video</h1>
-          <p class="lead">For videos you own or have permission to edit. Mark the overlay, let ClearCut fill it in from the surrounding picture, and save — nothing is uploaded.</p>
-          <ul class="perks"><li>No upload</li><li>Touch-friendly</li><li>MP4 when supported</li></ul>
+          <p class="lead">For videos you own or have permission to edit. Mark the overlay (or let Auto mode find it), let ClearCut fill it in from the surrounding picture, and save. Nothing is uploaded unless you switch on the optional Gemini check.</p>
+          <ul class="perks"><li>No upload by default</li><li>Touch-friendly</li><li>MP4 when supported</li></ul>
         </div>
         <div class="tabs" role="tablist">
           <button type="button" role="tab" id="tabFile" aria-selected="true" aria-controls="paneFile">Upload file</button>
@@ -106,12 +106,33 @@
         <p class="lead">Scrub to a frame where the mark is visible, then drag the yellow box over it. Drag empty space to draw a new box; pull a corner to resize.</p>
 
         <div class="card">
+          <h3>Auto mode <span class="pill">beta</span></h3>
+          <p class="fine">One tap: your on-device model finds the most likely overlay (plus a Gemini double-check if you turn it on below), selects it, switches to <b>Remove</b> and opens the preview. Nothing is exported until you press Export.</p>
+          <button type="button" class="btn primary block" id="auto">Auto remove</button>
+          <div class="progress" id="autoProgress" hidden><div><i></i></div><span></span><button type="button" class="btn ghost small" data-cancel>Cancel</button></div>
+        </div>
+
+        <div class="card">
           <h3>Suggest a region <span class="pill">estimate</span></h3>
           <p class="fine">Samples frames on this device and looks for small edges that stay put while the picture changes. It can miss translucent, moving or animated marks and can flag static scenery. <b>Always check the box before applying.</b></p>
           <button type="button" class="btn secondary block" id="detect">Find likely overlay</button>
           <div class="progress" id="detectProgress" hidden><div><i></i></div><span></span><button type="button" class="btn ghost small" data-cancel>Cancel</button></div>
           <div class="chips" id="suggestions" hidden></div>
         </div>
+
+        <details class="card ai" id="aiCard">
+          <summary>AI assist &amp; learning <span class="pill">optional</span></summary>
+          <p class="fine"><b>Local model.</b> A small scoring model, a position heat-map and the shapes of marks you've removed, saved on this device only (numbers, never images). It updates when you export. <span id="brainStat"></span></p>
+          <label class="check"><input type="checkbox" id="learnOn" checked> Learn from jobs I export</label>
+          <button type="button" class="btn ghost small" id="brainReset">Reset local model</button>
+          <hr>
+          <p class="fine"><b>Gemini double-check (off by default).</b> If enabled, <b>3 small still frames (max 768 px) from this video are sent to Google's Gemini API</b> using your own key, to help locate the overlay. Don't use it on private or sensitive video. Your key stays in this browser and is never part of this site's code.</p>
+          <label class="field" for="aiKey">Gemini API key <span id="keyState"></span></label>
+          <div class="linkrow"><input id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key"><button type="button" class="btn secondary" id="keySave">Save</button></div>
+          <label class="check"><input type="checkbox" id="keyRemember"> Remember on this device (otherwise cleared when the tab closes)</label>
+          <button type="button" class="btn ghost small" id="keyRemove" hidden>Remove key</button>
+          <label class="check"><input type="checkbox" id="useGemini" disabled> Use Gemini for Auto mode and suggestions</label>
+        </details>
 
         <div class="card">
           <h3>Or place it by hand</h3>
@@ -144,6 +165,7 @@
           </div>
           <div id="removeRow">
             <p class="fine"><b>How Remove works:</b> it rebuilds the box from the pixels around it and matches the film grain. It's an educated guess — not the original image — so it looks best on small marks over smooth or simple backgrounds. Keep the box snug.</p>
+            <label class="check" id="preciseRow" hidden><input type="checkbox" id="precise" checked> Only repaint the detected logo pixels</label>
             <label class="field" for="pad">Fill margin <output id="padVal">12%</output></label>
             <input id="pad" type="range" min="0" max="40" value="12">
           </div>
@@ -182,9 +204,11 @@
 </main>
 
 <footer class="foot">
-  <p>No account, no upload, no AI service. Only use videos you own or are allowed to edit, and respect creators' and platforms' terms. Hiding a mark is not the same as removing rights restrictions.</p>
+  <p>No account and no upload by default. Gemini is an optional, opt-in check that sends 3 small frames to Google only when you switch it on. Only use videos you own or are allowed to edit, and respect creators' and platforms' terms. Hiding a mark is not the same as removing rights restrictions.</p>
 </footer>
 
+<script src="brain.js"></script>
+<script src="ai.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
