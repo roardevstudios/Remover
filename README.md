@@ -1,6 +1,6 @@
 # ClearCut
 
-A private, static, in-browser video toolkit for **videos you own or have permission to edit**. Mark a small overlay (such as a corner logo), hide it with blur, pixelation or a solid cover, and export — all on your device. No server, no account, no AI service, no build step, no dependencies.
+A private, static, in-browser video toolkit for **videos you own or have permission to edit**. Mark a small overlay (such as a corner logo), **remove it by filling the area in from its surroundings** (or blur, pixelate or cover it), and export — all on your device. No server, no account, no AI service, no build step, no dependencies.
 
 ## What it does
 
@@ -8,7 +8,9 @@ A private, static, in-browser video toolkit for **videos you own or have permiss
 2. **Mark** – scrub to a frame where the mark is visible, then place a region:
    - **Suggest a region (estimate)** analyses ~8–16 downscaled frames locally and proposes up to three small regions containing edges that stay in the same place while the rest of the picture changes. It never crops anything automatically; you review and adjust the yellow box before applying anything.
    - **Manual selection** works by touch or mouse: drag empty space to draw, drag the box to move, pull a corner handle to resize. Quick-corner buttons, ± size buttons and arrow keys (Alt+arrows resize) are available too.
-3. **Clean & save** – blur, pixelate or solid cover (matching the surrounding colour or a colour you pick), with a live preview, then export.
+3. **Clean & save** – choose an effect, preview it (hold *Hold to see original* to compare), then export:
+   - **Remove** (default) – local inpainting: the box is rebuilt from a distance-weighted blend of the pixels around it, smoothed, with film grain matched to the surroundings. Adjustable fill margin. Runs per frame in the browser; no AI model or server.
+   - **Blur**, **Pixelate**, **Solid cover** (matching the surroundings or a chosen colour).
 
 The UI is designed phone-first (large touch targets, sticky preview, bottom action bar, no horizontal scrolling) and scales up to tablet and desktop. Tested at 320, 360, 820 and 1366 px widths in Chromium.
 
@@ -16,7 +18,7 @@ The UI is designed phone-first (large touch targets, sticky preview, bottom acti
 
 **Detection is a heuristic estimate, not recognition.** It can miss translucent, animated or moving watermarks (e.g. ones that bounce around), and it can flag static scenery or burned-in UI. Videos where the picture barely changes are reported as "can't tell" instead of guessing. Always check the suggestion; manual selection is always available.
 
-**Cleanup hides, it does not restore.** Blur/pixelate/cover do not recover pixels beneath a watermark, and results depend on the background. Hiding a mark does not remove copyright or licensing obligations.
+**Remove is a reconstruction, not a recovery.** The pixels under a watermark are gone; Remove invents a plausible fill from the surroundings. It works well for small marks over smooth or simple backgrounds, and shows smearing or visible patches over detailed texture, faces or text, and moving objects crossing the box (the fill is computed per frame from that frame only, with no motion tracking). Keep the box snug and use *Hold to see original* to judge the result. Hiding a mark does not remove copyright or licensing obligations.
 
 **Links:**
 - Page links (TikTok, YouTube, Instagram, Facebook, X, Vimeo…) are **not downloadable** from a static page. Platforms block cross-origin reads, use expiring signed media URLs, may require sign-in, and creators can disable downloads. ClearCut does not scrape, bypass authentication, or circumvent platform restrictions; it explains this and offers to import a file you saved through the platform's own option. For TikTok `/video/<id>` links only, you may click **Show TikTok's own player**, which embeds TikTok's official iframe (this contacts TikTok; it cannot be edited or exported).

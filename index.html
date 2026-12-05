@@ -40,6 +40,7 @@
               <span class="h sw" data-h="sw"></span><span class="h se" data-h="se"></span>
             </div>
             <div class="stagetag" id="stageTag" hidden></div>
+            <button type="button" class="compare" id="compare" hidden>Hold to see original</button>
             <div class="loading" id="stageLoading" hidden><span class="spin" aria-hidden="true"></span>Loading video…</div>
           </div>
         </div>
@@ -58,8 +59,12 @@
 
       <!-- STEP 1 -->
       <div class="panel" id="panel1">
-        <h1>Add a video</h1>
-        <p class="lead">For videos you own or have permission to edit. Everything is processed in this browser.</p>
+        <div class="hero">
+          <span class="eyebrow">Watermark remover · on-device</span>
+          <h1>Remove a logo from your video</h1>
+          <p class="lead">For videos you own or have permission to edit. Mark the overlay, let ClearCut fill it in from the surrounding picture, and save — nothing is uploaded.</p>
+          <ul class="perks"><li>No upload</li><li>Touch-friendly</li><li>MP4 when supported</li></ul>
+        </div>
         <div class="tabs" role="tablist">
           <button type="button" role="tab" id="tabFile" aria-selected="true" aria-controls="paneFile">Upload file</button>
           <button type="button" role="tab" id="tabLink" aria-selected="false" aria-controls="paneLink">From link</button>
@@ -130,13 +135,19 @@
         <p class="lead">Choose how the marked area is hidden, preview it, then export.</p>
 
         <div class="card">
-          <h3>Effect</h3>
-          <div class="seg" role="radiogroup" aria-label="Effect">
-            <label><input type="radio" name="fx" value="blur" checked><span>Blur</span></label>
-            <label><input type="radio" name="fx" value="pixelate"><span>Pixelate</span></label>
-            <label><input type="radio" name="fx" value="cover"><span>Solid cover</span></label>
+          <h3>How to hide the mark</h3>
+          <div class="fxgrid" role="radiogroup" aria-label="Effect">
+            <label><input type="radio" name="fx" value="remove" checked><span class="fxcard"><b class="fxi">✦</b><strong>Remove</strong><small>Fill in from surroundings</small><em>Best</em></span></label>
+            <label><input type="radio" name="fx" value="blur"><span class="fxcard"><b class="fxi">◌</b><strong>Blur</strong><small>Soften the area</small></span></label>
+            <label><input type="radio" name="fx" value="pixelate"><span class="fxcard"><b class="fxi">▦</b><strong>Pixelate</strong><small>Mosaic blocks</small></span></label>
+            <label><input type="radio" name="fx" value="cover"><span class="fxcard"><b class="fxi">■</b><strong>Solid cover</strong><small>Flat colour box</small></span></label>
           </div>
-          <div id="strengthRow">
+          <div id="removeRow">
+            <p class="fine"><b>How Remove works:</b> it rebuilds the box from the pixels around it and matches the film grain. It's an educated guess — not the original image — so it looks best on small marks over smooth or simple backgrounds. Keep the box snug.</p>
+            <label class="field" for="pad">Fill margin <output id="padVal">12%</output></label>
+            <input id="pad" type="range" min="0" max="40" value="12">
+          </div>
+          <div id="strengthRow" hidden>
             <label class="field" for="strength">Strength <output id="strengthVal">50</output></label>
             <input id="strength" type="range" min="10" max="100" value="50">
           </div>
@@ -146,7 +157,7 @@
             <input id="color" type="color" value="#101010">
           </div>
           <label class="check"><input type="checkbox" id="livePreview" checked> Preview effect on the video</label>
-          <p class="fine">This hides the mark; it can't recover the pixels underneath. Results are most natural on small marks over simple backgrounds.</p>
+          <p class="fine">No tool can recover what's hidden under a watermark; every option here covers or reconstructs the area.</p>
         </div>
 
         <div class="card">

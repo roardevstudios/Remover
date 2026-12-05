@@ -89,6 +89,7 @@ function goStep(n) {
     b.setAttribute('aria-current', i === n ? 'step' : 'false');
   });
   stage.classList.toggle('editing', n === 2);
+  $('#compare').hidden = n !== 3;
   syncUI();
   if (n === 3) { updateFormatOptions(); schedulePreview(); }
   syncSel();
@@ -340,6 +341,7 @@ function fxSettings() {
   return {
     type: $('input[name=fx]:checked').value,
     strength: +$('#strength').value,
+    pad: +$('#pad').value / 100,
     auto: $('#autoColor').checked,
     color: $('#color').value,
   };
@@ -359,12 +361,71 @@ function ringColor(ctx, x, y, w, h, W, H) {
   return n ? `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})` : '#000';
 }
 
+/**
+ * Local inpainting: rebuild the box from the pixels around it.
+ * 1) distance-weighted blend of the four surrounding edge pixels, 2) a few smoothing passes,
+ * 3) grain matched to the surrounding noise so the patch doesn't look flat.
+ * This synthesises plausible content; it cannot recover what was under the mark.
+ */
+function inpaint(ctx, x, y, w, h, W, H, pad) {
+  const px = Math.round(w * pad), py = Math.round(h * pad);
+  x = clamp(x - px, 0, W - 2); y = clamp(y - py, 0, H - 2);
+  w = clamp(w + 2 * px, 2, W - x); h = clamp(h + 2 * py, 2, H - y);
+  const hasL = x > 0, hasR = x + w < W, hasT = y > 0, hasB = y + h < H;
+  if (!hasL && !hasR && !hasT && !hasB) return;
+  const ex = x - (hasL ? 1 : 0), ey = y - (hasT ? 1 : 0);
+  const ew = w + (hasL ? 1 : 0) + (hasR ? 1 : 0), eh = h + (hasT ? 1 : 0) + (hasB ? 1 : 0);
+  const src = ctx.getImageData(ex, ey, ew, eh).data, ox = x - ex, oy = y - ey;
+  const at = (ix, iy, c) => src[((iy + oy) * ew + (ix + ox)) * 4 + c];
+  const out = new Float32Array(w * h * 3), edgeDiff = [0, 0];
+  // ring noise estimate (difference between neighbouring ring pixels)
+  const sample = (ix, iy) => { let s = 0; for (let c = 0; c < 3; c++) s += at(ix, iy, c); return s / 3; };
+  if (hasT) for (let i = 1; i < w; i++) { edgeDiff[0] += Math.abs(sample(i, -1) - sample(i - 1, -1)); edgeDiff[1]++; }
+  if (hasB) for (let i = 1; i < w; i++) { edgeDiff[0] += Math.abs(sample(i, h) - sample(i - 1, h)); edgeDiff[1]++; }
+  if (hasL) for (let j = 1; j < h; j++) { edgeDiff[0] += Math.abs(sample(-1, j) - sample(-1, j - 1)); edgeDiff[1]++; }
+  if (hasR) for (let j = 1; j < h; j++) { edgeDiff[0] += Math.abs(sample(w, j) - sample(w, j - 1)); edgeDiff[1]++; }
+  const grain = Math.min(14, (edgeDiff[0] / Math.max(1, edgeDiff[1])) * 0.9);
+  // 1) weighted edge blend
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const wts = [], pos = [];
+    if (hasL) { wts.push(1 / Math.pow(i + 1, 2.5)); pos.push([-1, j]); }
+    if (hasR) { wts.push(1 / Math.pow(w - i, 2.5)); pos.push([w, j]); }
+    if (hasT) { wts.push(1 / Math.pow(j + 1, 2.5)); pos.push([i, -1]); }
+    if (hasB) { wts.push(1 / Math.pow(h - j, 2.5)); pos.push([i, h]); }
+    let sw = 0; for (const t of wts) sw += t;
+    const o = (j * w + i) * 3;
+    for (let c = 0; c < 3; c++) { let v = 0; for (let k = 0; k < wts.length; k++) v += wts[k] * at(pos[k][0], pos[k][1], c); out[o + c] = v / sw; }
+  }
+  // 2) smoothing passes (Gauss-Seidel); boundary pixels stay fixed to the ring
+  const passes = w * h > 90000 ? 4 : 10;
+  for (let it = 0; it < passes; it++) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const o = (j * w + i) * 3;
+    for (let c = 0; c < 3; c++) {
+      const L = i > 0 ? out[o - 3 + c] : hasL ? at(-1, j, c) : out[o + c];
+      const R = i < w - 1 ? out[o + 3 + c] : hasR ? at(w, j, c) : out[o + c];
+      const T = j > 0 ? out[o - w * 3 + c] : hasT ? at(i, -1, c) : out[o + c];
+      const B = j < h - 1 ? out[o + w * 3 + c] : hasB ? at(i, h, c) : out[o + c];
+      out[o + c] = (L + R + T + B) / 4;
+    }
+  }
+  // 3) grain + write back
+  const img = ctx.createImageData(w, h), seed = (Math.random() * 1e9) | 0;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    let n = (Math.imul(i * 73856093 ^ j * 19349663 ^ seed, 2654435761) >>> 0) / 4294967296 - 0.5;
+    n *= 2 * grain;
+    const o = (j * w + i) * 3, d = (j * w + i) * 4;
+    img.data[d] = out[o] + n; img.data[d + 1] = out[o + 1] + n; img.data[d + 2] = out[o + 2] + n; img.data[d + 3] = 255;
+  }
+  ctx.putImageData(img, x, y);
+}
+
 /** Draws src into ctx at W×H, then applies the effect to region (normalised). */
 function renderFrame(ctx, src, W, H, region, fx) {
   ctx.drawImage(src, 0, 0, W, H);
   if (!region) return;
   const x = Math.round(region.x * W), y = Math.round(region.y * H);
   const w = Math.max(2, Math.round(region.w * W)), hh = Math.max(2, Math.round(region.h * H));
+  if (fx.type === 'remove') { inpaint(ctx, x, y, w, hh, W, H, fx.pad); return; }
   if (fx.type === 'cover') {
     ctx.fillStyle = fx.auto ? ringColor(ctx, x, y, w, hh, W, H) : fx.color;
     ctx.fillRect(x, y, w, hh);
@@ -427,10 +488,13 @@ function loopPreview() {
 }
 $$('input[name=fx]').forEach(r => r.addEventListener('change', () => {
   const t = r.value;
-  $('#strengthRow').hidden = $('input[name=fx]:checked').value === 'cover';
-  $('#coverRow').hidden = $('input[name=fx]:checked').value !== 'cover';
+  const v = $('input[name=fx]:checked').value;
+  $('#removeRow').hidden = v !== 'remove';
+  $('#strengthRow').hidden = v === 'remove' || v === 'cover';
+  $('#coverRow').hidden = v !== 'cover';
   schedulePreview();
 }));
+$('#pad').oninput = e => { $('#padVal').textContent = e.target.value + '%'; schedulePreview(); };
 $('#strength').oninput = e => { $('#strengthVal').textContent = e.target.value; schedulePreview(); };
 ['#autoColor', '#color', '#livePreview'].forEach(s => $(s).addEventListener('input', schedulePreview));
 $('#autoColor').addEventListener('change', () => { $('#color').disabled = $('#autoColor').checked; });
@@ -625,7 +689,7 @@ async function startExport() {
     const sc = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight));
     const W = Math.max(2, Math.round(video.videoWidth * sc / 2) * 2), H = Math.max(2, Math.round(video.videoHeight * sc / 2) * 2);
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
-    const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: fx.type === 'cover' && fx.auto });
+    const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: fx.type === 'remove' || (fx.type === 'cover' && fx.auto) });
     renderFrame(ctx, video, W, H, region, fx); // prime the stream
     const stream = canvas.captureStream(30);
 
@@ -838,6 +902,8 @@ $('#check').onclick = checkLink;
 $('#url').addEventListener('keydown', e => { if (e.key === 'Enter') checkLink(); });
 
 /* ------------------------------------------------------------------ init */
-$('#strengthRow').hidden = false;
+const cmp = $('#compare');
+['pointerdown'].forEach(t => cmp.addEventListener(t, e => { e.preventDefault(); cmp.setPointerCapture(e.pointerId); fxCanvas.style.visibility = 'hidden'; cmp.classList.add('hold'); }));
+['pointerup', 'pointercancel'].forEach(t => cmp.addEventListener(t, () => { fxCanvas.style.visibility = ''; cmp.classList.remove('hold'); }));
 goStep(1);
 if (!canRecord) notify('This browser can\'t export video (MediaRecorder unavailable). You can still preview and mark a region.', 'err');
