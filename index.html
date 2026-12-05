@@ -126,11 +126,14 @@
           <label class="check"><input type="checkbox" id="learnOn" checked> Learn from jobs I export</label>
           <button type="button" class="btn ghost small" id="brainReset">Reset local model</button>
           <hr>
-          <p class="fine"><b>Gemini double-check (off by default).</b> If enabled, <b>3 small still frames (max 768 px) from this video are sent to Google's Gemini API</b> using your own key, to help locate the overlay. Don't use it on private or sensitive video. Your key stays in this browser and is never part of this site's code.</p>
-          <label class="field" for="aiKey">Gemini API key <span id="keyState"></span></label>
+          <p class="fine"><b>Gemini double-check (off by default).</b> If enabled, <b>3 small still frames (max 768 px) from this video are sent to Google's Gemini API</b> using your own key, to help locate the overlay. Don't use it on private or sensitive video. If you use your own key it stays in this browser and is never part of this site's code.</p>
+          <p class="fine" id="proxyNote" hidden>Gemini is provided through this site's own proxy, so no key is needed here. The key is held on the server and never reaches your browser.</p>
+          <div id="keyBox">
+          <label class="field" for="aiKey">Your own Gemini API key <span id="keyState"></span></label>
           <div class="linkrow"><input id="aiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key"><button type="button" class="btn secondary" id="keySave">Save</button></div>
           <label class="check"><input type="checkbox" id="keyRemember"> Remember on this device (otherwise cleared when the tab closes)</label>
           <button type="button" class="btn ghost small" id="keyRemove" hidden>Remove key</button>
+          </div>
           <label class="check"><input type="checkbox" id="useGemini" disabled> Use Gemini for Auto mode and suggestions</label>
         </details>
 
@@ -207,6 +210,7 @@
   <p>No account and no upload by default. Gemini is an optional, opt-in check that sends 3 small frames to Google only when you switch it on. Only use videos you own or are allowed to edit, and respect creators' and platforms' terms. Hiding a mark is not the same as removing rights restrictions.</p>
 </footer>
 
+<script src="config.js"></script>
 <script src="brain.js"></script>
 <script src="ai.js"></script>
 <script src="app.js"></script>

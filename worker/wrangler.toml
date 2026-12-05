@@ -1,0 +1,7 @@
+name = "clearcut-gemini-proxy"
+main = "gemini-proxy.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://YOUR-USER.github.io"
+# The API key is NOT stored here. Run: npx wrangler secret put GEMINI_API_KEY

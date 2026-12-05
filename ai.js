@@ -8,6 +8,8 @@ const AI = (() => {
   const PROMPT = 'These are frames from the same video, taken at different times. Find on-screen overlays that stay at the same position in every frame: watermarks, channel or app logos, username handles, corner badges. Ignore the main video content, moving objects, and subtitles or captions. ' +
     'Return only a JSON array (maximum 3 items) of objects {"label": string, "box_2d": [ymin, xmin, ymax, xmax], "confidence": number 0-1} with coordinates normalised to 0-1000 over the frame. Return [] if there is no such overlay.';
 
+  const proxyUrl = () => (window.CLEARCUT_CONFIG && window.CLEARCUT_CONFIG.geminiProxyUrl) || '';
+  const viaProxy = () => !!proxyUrl();
   const getKey = () => { try { return sessionStorage.getItem(SK) || localStorage.getItem(LK) || ''; } catch { return ''; } };
   const setKey = (k, remember) => { try { sessionStorage.setItem(SK, k); remember ? localStorage.setItem(LK, k) : localStorage.removeItem(LK); } catch { /* storage blocked */ } };
   const clearKey = () => { try { sessionStorage.removeItem(SK); localStorage.removeItem(LK); } catch { /* ignore */ } };
@@ -18,21 +20,23 @@ const AI = (() => {
   /** frames: array of base64 JPEG strings. Resolves to [{label, confidence, rect:{x,y,w,h}}] (normalised 0-1). */
   async function detect({ frames, signal }) {
     const key = getKey();
-    if (!key) throw fail('nokey', 'No Gemini key is set.');
+    if (!viaProxy() && !key) throw fail('nokey', 'No Gemini key is set.');
     const body = JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: PROMPT }, ...frames.map(data => ({ inline_data: { mime_type: 'image/jpeg', data } }))] }],
       generationConfig: { temperature: 0, responseMimeType: 'application/json' },
     });
     let res, lastStatus = 0;
-    for (const model of MODELS) {
+    for (const model of viaProxy() ? ['proxy'] : MODELS) {
       try {
-        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-          body, signal, credentials: 'omit', referrerPolicy: 'no-referrer',
-        });
+        res = viaProxy()
+          ? await fetch(proxyUrl(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frames }), signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
+          : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+            body, signal, credentials: 'omit', referrerPolicy: 'no-referrer',
+          });
       } catch (e) {
         if (e.name === 'AbortError') throw e;
-        throw fail('network', 'Couldn\'t reach Google\'s Gemini API (offline, blocked, or an extension/firewall is interfering).');
+        throw fail('network', 'Couldn\'t reach the Gemini service (offline, blocked, or an extension/firewall is interfering).');
       }
       lastStatus = res.status;
       if (res.status !== 404) break; // try the fallback model only if this one doesn't exist
@@ -56,5 +60,6 @@ const AI = (() => {
       return { label: String(o.label || 'overlay').slice(0, 40), confidence: clamp01(+o.confidence || 0.5), rect };
     }).filter(Boolean);
   }
-  return { getKey, setKey, clearKey, remembered, detect };
+  const available = () => viaProxy() || !!getKey();
+  return { getKey, setKey, clearKey, remembered, detect, viaProxy, available };
 })();

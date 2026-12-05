@@ -613,7 +613,7 @@ async function captureFrames(signal) {
   return frames;
 }
 
-const geminiOn = () => $('#useGemini').checked && !!AI.getKey();
+const geminiOn = () => $('#useGemini').checked && AI.available();
 
 /** Full pipeline: local analysis → candidates → remembered marks → (optional) Gemini → ranked list. */
 async function findOverlays({ signal, onPhase }) {
@@ -713,10 +713,12 @@ function renderBrain() {
   $('#brainStat').textContent = s.jobs
     ? `Learned from ${s.jobs} job${s.jobs > 1 ? 's' : ''} · top suggestion matched ${s.hits}/${s.tries}${s.recent != null ? ` (recent ${Math.round(s.recent * 100)}%)` : ''} · ${s.templates} remembered mark${s.templates === 1 ? '' : 's'}`
     : 'No jobs learned yet. It starts with built-in defaults and improves each time you export.';
-  const has = !!AI.getKey();
-  $('#keyState').textContent = has ? 'Key saved in this browser' + (AI.remembered() ? ' (remembered)' : ' (this session only)') : 'No key saved';
+  const proxy = AI.viaProxy(), has = AI.available();
+  $('#keyBox').hidden = proxy;
+  $('#proxyNote').hidden = !proxy;
+  $('#keyState').textContent = AI.getKey() ? 'Key saved in this browser' + (AI.remembered() ? ' (remembered)' : ' (this session only)') : 'No key saved';
   $('#useGemini').disabled = !has; if (!has) $('#useGemini').checked = false;
-  $('#keyRemove').hidden = !has; $('#aiKey').value = '';
+  $('#keyRemove').hidden = !AI.getKey(); $('#aiKey').value = '';
 }
 $('#keySave').onclick = () => {
   const k = $('#aiKey').value.trim();
