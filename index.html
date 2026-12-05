@@ -1,25 +1,179 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101114"><title>ClearCut — Video toolkit</title>
-<style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
-:root{--bg:#101114;--panel:#17181d;--line:#292a31;--muted:#858792;--text:#f4f4f5;--lime:#c8f169;--purple:#a995ff;--red:#ff7f79}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px 'DM Sans',sans-serif;min-height:100vh}button,input{font:inherit}button{cursor:pointer}.shell{max-width:1380px;margin:auto;padding:0 36px}.topbar{height:74px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.brand{display:flex;gap:11px;align-items:center;font:700 19px 'Space Grotesk';letter-spacing:-.7px}.brandmark{width:29px;height:29px;border-radius:9px;background:var(--lime);display:grid;place-items:center;color:#151712;font-weight:700;font-size:17px}.brand em{font-style:normal;color:var(--lime)}.nav{display:flex;gap:8px}.nav button{background:none;color:#a6a7af;border:0;border-radius:8px;padding:10px 14px}.nav button.active{background:#24252c;color:white}.privacy{font:11px 'DM Mono';color:#999ba4;display:flex;align-items:center;gap:8px}.dot{width:7px;height:7px;background:var(--lime);border-radius:50%;box-shadow:0 0 10px #c8f16980}.hero{padding:42px 0 29px}.eyebrow{font:11px 'DM Mono';color:var(--lime);letter-spacing:1.6px;text-transform:uppercase}.hero h1{font:600 clamp(35px,4vw,51px)/1.08 'Space Grotesk';letter-spacing:-2.3px;margin:12px 0 11px}.hero p{margin:0;color:#9b9da7;font-size:15px}.main{display:grid;grid-template-columns: minmax(0,1.55fr) minmax(310px,.75fr);gap:18px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px}.workspace{padding:18px}.cardhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.label{font:11px 'DM Mono';color:#a1a2ab;letter-spacing:1px;text-transform:uppercase}.step{color:#777984;font:11px 'DM Mono'}.drop{height:310px;border:1px dashed #464751;border-radius:11px;background:#131418;display:flex;align-items:center;justify-content:center;text-align:center;position:relative;overflow:hidden}.drop.drag{border-color:var(--lime);background:#191d14}.dropcontent{padding:20px}.uploadicon{height:49px;width:49px;margin:0 auto 15px;border:1px solid #3a3b43;border-radius:14px;color:var(--lime);font-size:23px;display:grid;place-items:center;background:#1a1b20}.drop h3{margin:0 0 7px;font:600 16px 'Space Grotesk'}.drop p{margin:0;color:#868892;font-size:13px}.browse{background:var(--lime);border:0;border-radius:7px;padding:10px 16px;margin-top:18px;font-weight:700;color:#1b2010}.browse:hover,.export:hover{filter:brightness(1.05);transform:translateY(-1px)}.formats{margin-top:13px;color:#686a74;font:10px 'DM Mono'}.drop video{max-width:100%;max-height:100%;display:none}.side{padding:20px}.side h2{font:600 17px 'Space Grotesk';margin:0 0 5px}.sub{color:#8e9099;font-size:12px;margin:0 0 19px;line-height:1.5}.tools{display:grid;gap:8px}.tool{padding:12px;border:1px solid #2d2e35;border-radius:9px;background:#1b1c21;cursor:pointer;transition:.15s}.tool:hover{border-color:#555761}.tool.selected{border-color:var(--lime);background:#20251a}.tooltop{display:flex;align-items:center;gap:10px}.radio{height:16px;width:16px;border:1px solid #666873;border-radius:50%;display:grid;place-items:center}.selected .radio{border-color:var(--lime)}.selected .radio:after{content:'';height:8px;width:8px;background:var(--lime);border-radius:50%}.toolname{font-weight:600;font-size:13px}.toolmeta{margin-left:auto;color:#747680;font:10px 'DM Mono'}.tooldesc{color:#858791;font-size:11px;margin:7px 0 0 26px}.control{margin:17px 0 5px;display:none}.control.show{display:block}.control label{display:flex;justify-content:space-between;color:#a2a3ac;font:11px 'DM Mono';margin-bottom:8px}input[type=range]{width:100%;accent-color:var(--lime)}.rangeval{color:var(--lime)}.export{width:100%;border:0;background:var(--lime);height:45px;border-radius:8px;font-weight:700;margin-top:17px;color:#161a10;transition:.15s}.export:disabled{opacity:.42;cursor:not-allowed;transform:none}.hint{border-top:1px solid var(--line);margin-top:16px;padding-top:13px;color:#72747e;font-size:11px;line-height:1.5}.timeline{display:none;margin-top:13px;background:#131418;border:1px solid var(--line);padding:11px;border-radius:9px}.timeline.show{display:block}.tlrow{display:flex;align-items:center;gap:10px}.play{background:#292a31;color:white;border:0;border-radius:6px;width:29px;height:29px}.tlrange{flex:1;accent-color:var(--lime)}.time{font:10px 'DM Mono';color:#9597a0}.notice{padding:12px 14px;border:1px solid #393540;border-radius:9px;background:#1d1b22;color:#ada9bb;font-size:12px;line-height:1.5;margin:0 0 15px}.notice b{color:#ded9f7}.linkbox{display:flex;gap:8px}.linkinput{width:100%;min-width:0;background:#111216;border:1px solid #363740;color:white;border-radius:7px;padding:11px 12px;outline:none}.linkinput:focus{border-color:var(--purple)}.linkbutton{background:#a995ff;border:0;color:#171423;font-weight:700;border-radius:7px;padding:0 13px}.linkstatus{display:none;margin-top:12px;padding:11px;border-radius:8px;background:#131418;color:#a8a9b0;font-size:12px;line-height:1.45}.linkstatus.show{display:block}.linkstatus.error{color:#ffaaa5}.linkstatus.success{color:var(--lime)}.or{display:flex;align-items:center;gap:10px;color:#696b74;font:10px 'DM Mono';margin:18px 0}.or:before,.or:after{content:'';height:1px;background:var(--line);flex:1}.linkcard .browse{margin:0;background:#282432;color:#d9d2ff;width:100%;border:1px solid #454052}.section{display:none}.section.active{display:block}.foot{display:flex;justify-content:space-between;color:#696b74;font:10px 'DM Mono';padding:22px 2px 30px}.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);background:#25262d;border:1px solid #454650;padding:11px 15px;border-radius:9px;color:#ddd;opacity:0;transition:.2s;pointer-events:none}.toast.show{opacity:1;transform:translate(-50%,0)}@media(max-width:850px){.shell{padding:0 20px}.main{grid-template-columns:1fr}.side{order:2}.hero{padding-top:32px}.drop{height:270px}}@media(max-width:500px){.shell{padding:0 13px}.topbar{height:63px}.privacy{font-size:0}.nav button{padding:9px;font-size:12px}.hero h1{font-size:37px}.hero p{font-size:13px}.drop{height:245px}}
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="description" content="ClearCut: a private, in-browser video toolkit. Mark a small overlay, blur, pixelate or cover it, and export — all on your device.">
+<title>ClearCut — private video cleanup in your browser</title>
+<link rel="stylesheet" href="styles.css">
 </head>
-<body><div class="shell"><header class="topbar"><div class="brand"><div class="brandmark">C</div>clear<em>cut</em></div><nav class="nav"><button class="active" data-tab="clean">Watermark studio</button><button data-tab="link">TikTok link</button></nav><div class="privacy"><i class="dot"></i> LOCAL PROCESSING</div></header>
-<section class="hero"><div class="eyebrow">A small toolkit for your videos</div><h1>Make the frame yours.</h1><p>Clean up overlays and prepare videos for sharing. Your files stay on your device.</p></section>
-<section id="clean" class="section active"><div class="main"><div class="card workspace"><div class="cardhead"><span class="label">01 / Add a video</span><span class="step" id="filelabel">MP4 · MOV · WEBM</span></div><div class="drop" id="drop"><div class="dropcontent" id="empty"><div class="uploadicon">↑</div><h3>Drop your video here</h3><p>or pick a file from your device</p><button class="browse" id="pick">Choose a video</button><div class="formats">MP4, WebM, MOV · processed in this browser</div></div><video id="video" controls playsinline></video></div><input id="file" type="file" accept="video/*" hidden><div class="timeline" id="timeline"><div class="tlrow"><button class="play" id="play">▶</button><input class="tlrange" id="seek" type="range" min="0" max="1000" value="0"><span class="time" id="time">00:00 / 00:00</span></div></div></div>
-<aside class="card side"><h2>Remove an overlay</h2><p class="sub">Choose how to handle a watermark or unwanted corner mark.</p><div class="tools"><div class="tool selected" data-mode="blur"><div class="tooltop"><i class="radio"></i><span class="toolname">Soft blur</span><span class="toolmeta">NATURAL</span></div><p class="tooldesc">Blend a small area into the surrounding image.</p></div><div class="tool" data-mode="cover"><div class="tooltop"><i class="radio"></i><span class="toolname">Color patch</span><span class="toolmeta">QUICK</span></div><p class="tooldesc">Cover it with a sampled solid color.</p></div><div class="tool" data-mode="crop"><div class="tooltop"><i class="radio"></i><span class="toolname">Crop edges</span><span class="toolmeta">CLEAN</span></div><p class="tooldesc">Trim a strip from the video frame.</p></div></div><div class="control show" id="blurControl"><label>Blur amount <span class="rangeval" id="blurVal">18 px</span></label><input id="blurRange" type="range" min="6" max="40" value="18"></div><div class="control" id="coverControl"><label>Patch color <span class="rangeval" id="colorVal">#17181d</span></label><input id="colorRange" type="color" value="#17181d" style="width:100%;height:28px;border:0;background:none"></div><div class="control" id="cropControl"><label>Crop from each edge <span class="rangeval" id="cropVal">0%</span></label><input id="cropRange" type="range" min="0" max="18" value="0"></div><button id="export" class="export" disabled>Export cleaned video</button><div class="hint">Tip: Use crop for marks near an edge. Blur and color patch apply to the lower right corner.</div></aside></div></section>
-<section id="link" class="section"><div class="main"><div class="card workspace linkcard"><div class="cardhead"><span class="label">02 / TikTok link</span><span class="step">LINK TOOL</span></div><div class="notice"><b>Use links to your own videos or videos you have permission to save.</b><br>A GitHub Pages app runs only in your browser. TikTok blocks direct media downloads from static sites, so paste a public video link to check it, then use TikTok’s own save option where available.</div><div class="label" style="margin-bottom:9px">Paste a public video URL</div><div class="linkbox"><input class="linkinput" id="url" placeholder="https://www.tiktok.com/@creator/video/…"><button class="linkbutton" id="check">Check link</button></div><div class="linkstatus" id="linkstatus"></div><div class="or">OR PROCESS A SAVED VIDEO</div><button class="browse" id="pick2">Choose a video file</button></div><aside class="card side"><h2>Private by design</h2><p class="sub">Clearcut has no AI provider and sends no uploaded video to a server. Local cleanup works on video files you already have.</p><div class="notice">The cleanup tools add blur, a color patch, or an edge crop. They do not reconstruct hidden pixels or restore the original image beneath a watermark.</div><div class="hint">Saving from TikTok depends on the creator’s settings and TikTok’s available options. Respect copyright and platform rules.</div></aside></div></section>
-<footer class="foot"><span>CLEARCUT · BROWSER VIDEO TOOLS</span><span>NO ACCOUNT · NO UPLOAD · NO AI</span></footer></div><div class="toast" id="toast"></div>
-<script>
-const $=s=>document.querySelector(s), file=$('#file'),video=$('#video'),drop=$('#drop'),toast=$('#toast');let sourceUrl='',mode='blur',busy=false;
-function say(t){toast.textContent=t;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2500)}
-function loadFile(f){if(!f)return;if(!f.type.startsWith('video/')){say('Please choose a video file.');return}if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=URL.createObjectURL(f);video.src=sourceUrl;video.style.display='block';$('#empty').style.display='none';$('#timeline').classList.add('show');$('#export').disabled=false;$('#filelabel').textContent=f.name.length>26?f.name.slice(0,23)+'…':f.name;video.onloadedmetadata=updateTime}
-$('#pick').onclick=()=>file.click();$('#pick2').onclick=()=>file.click();file.onchange=e=>loadFile(e.target.files[0]);drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')};drop.ondragleave=()=>drop.classList.remove('drag');drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');loadFile(e.dataTransfer.files[0])};
-document.querySelectorAll('.tool').forEach(el=>el.onclick=()=>{document.querySelectorAll('.tool').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');mode=el.dataset.mode;document.querySelectorAll('.control').forEach(x=>x.classList.remove('show'));$('#'+mode+'Control').classList.add('show')});$('#blurRange').oninput=e=>$('#blurVal').textContent=e.target.value+' px';$('#cropRange').oninput=e=>$('#cropVal').textContent=e.target.value+'%';$('#colorRange').oninput=e=>$('#colorVal').textContent=e.target.value;$('#play').onclick=()=>video.paused?video.play():video.pause();video.onplay=()=>$('#play').textContent='Ⅱ';video.onpause=()=>$('#play').textContent='▶';video.ontimeupdate=()=>{if(video.duration)$('#seek').value=video.currentTime/video.duration*1000;updateTime()};$('#seek').oninput=e=>{if(video.duration)video.currentTime=e.target.value/1000*video.duration};function updateTime(){const fmt=n=>{n=Math.floor(n||0);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};$('#time').textContent=fmt(video.currentTime)+' / '+fmt(video.duration)}
-$('#export').onclick=async()=>{if(!video.src||busy)return;busy=true;const btn=$('#export');btn.disabled=true;btn.textContent='Preparing export…';try{await video.pause();const w=video.videoWidth,h=video.videoHeight;if(!w||!h)throw Error('Video is still loading');const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');const crop=mode==='crop'?Number($('#cropRange').value)/100:0;canvas.width=Math.round(w*(1-2*crop));canvas.height=Math.round(h*(1-2*crop));let stream=canvas.captureStream(30),mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw Error('This browser cannot export WebM video');let rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6000000}),chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};const start=video.currentTime,duration=video.duration;video.currentTime=0;await new Promise(ok=>video.onseeked=ok);rec.start();await video.play();const draw=()=>{if(video.paused||video.ended)return;ctx.drawImage(video,w*crop,h*crop,w*(1-2*crop),h*(1-2*crop),0,0,canvas.width,canvas.height);if(mode==='blur'){const size=Math.min(w,h)*.16,x=canvas.width-size*.9,y=canvas.height-size*.48;ctx.save();ctx.filter=`blur(${Number($('#blurRange').value)}px)`;ctx.drawImage(canvas,x,y,size,size*.33,x,y,size,size*.33);ctx.restore();ctx.fillStyle='rgba(20,21,24,.12)';ctx.fillRect(x,y,size,size*.33)}else if(mode==='cover'){const size=Math.min(w,h)*.16;ctx.fillStyle=$('#colorRange').value;ctx.fillRect(canvas.width-size*.9,canvas.height-size*.48,size,size*.33)}requestAnimationFrame(draw)};draw();await new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(Error('Video playback stopped'));rec.onerror=()=>reject(Error('Export failed'))});rec.stop();await new Promise(ok=>rec.onstop=ok);const blob=new Blob(chunks,{type:mime}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='clearcut-cleaned.webm';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);video.currentTime=Math.min(start,duration);say('Export ready — saved as WebM')}catch(e){say(e.message||'Could not export this video')}finally{busy=false;btn.disabled=false;btn.textContent='Export cleaned video'}};
-document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('#'+b.dataset.tab).classList.add('active')});$('#check').onclick=()=>{const v=$('#url').value.trim(),status=$('#linkstatus');status.className='linkstatus show';try{const u=new URL(v);if(!/(^|\.)tiktok\.com$/i.test(u.hostname))throw 0;status.classList.add('success');status.innerHTML='This looks like a TikTok link. Open it in TikTok or your browser and use <b>Share → Save video</b> if the creator allows it. Then choose the saved file above to clean it up.'}catch{status.classList.add('error');status.textContent='Enter a full TikTok video URL, such as https://www.tiktok.com/@name/video/123…'}};$('#url').onkeydown=e=>{if(e.key==='Enter')$('#check').click()};
-</script></body></html>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true">C</span><span>Clear<b>Cut</b></span></div>
+  <span class="badge-privacy" title="Videos and frames never leave this device"><i aria-hidden="true"></i>Runs on your device</span>
+</header>
+
+<main class="app">
+  <ol class="steps" id="steps" aria-label="Progress">
+    <li><button type="button" data-step="1" class="on"><span class="n">1</span><span class="t">Video</span></button></li>
+    <li><button type="button" data-step="2" disabled><span class="n">2</span><span class="t">Mark</span></button></li>
+    <li><button type="button" data-step="3" disabled><span class="n">3</span><span class="t">Clean &amp; save</span></button></li>
+  </ol>
+
+  <div class="layout">
+    <!-- ============ PREVIEW ============ -->
+    <section class="stagecol" aria-label="Video preview">
+      <div class="empty" id="stageEmpty">
+        <div class="empty-icon" aria-hidden="true">▶</div>
+        <h2>No video yet</h2>
+        <p>Add a video you own or have permission to edit. It opens right here and is never uploaded.</p>
+      </div>
+
+      <div id="stageWrap" hidden>
+        <div class="stagebox" id="stageBox">
+          <div class="stage" id="stage">
+            <video id="video" playsinline preload="auto"></video>
+            <canvas id="fx" hidden></canvas>
+            <div class="sel" id="sel" tabindex="0" role="group" aria-label="Selected region. Drag to move, pull the corners to resize, or use arrow keys." hidden>
+              <span class="h nw" data-h="nw"></span><span class="h ne" data-h="ne"></span>
+              <span class="h sw" data-h="sw"></span><span class="h se" data-h="se"></span>
+            </div>
+            <div class="stagetag" id="stageTag" hidden></div>
+            <div class="loading" id="stageLoading" hidden><span class="spin" aria-hidden="true"></span>Loading video…</div>
+          </div>
+        </div>
+        <div class="transport">
+          <button type="button" class="icon-btn" id="play" aria-label="Play">▶</button>
+          <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+          <span class="time" id="time">0:00 / 0:00</span>
+        </div>
+      </div>
+      <iframe id="embed" title="TikTok embedded player" hidden referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups" allow="fullscreen"></iframe>
+    </section>
+
+    <!-- ============ PANELS ============ -->
+    <section class="panelcol">
+      <div class="status" id="status" role="status" aria-live="polite" hidden></div>
+
+      <!-- STEP 1 -->
+      <div class="panel" id="panel1">
+        <h1>Add a video</h1>
+        <p class="lead">For videos you own or have permission to edit. Everything is processed in this browser.</p>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="tabFile" aria-selected="true" aria-controls="paneFile">Upload file</button>
+          <button type="button" role="tab" id="tabLink" aria-selected="false" aria-controls="paneLink">From link</button>
+        </div>
+
+        <div id="paneFile" role="tabpanel" aria-labelledby="tabFile">
+          <button type="button" class="drop" id="drop">
+            <span class="drop-icon" aria-hidden="true">↑</span>
+            <strong>Choose a video</strong>
+            <span>or drop a file here</span>
+            <small>MP4 · MOV · WebM — what plays depends on your browser</small>
+          </button>
+          <input id="file" type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.ogv" hidden>
+        </div>
+
+        <div id="paneLink" role="tabpanel" aria-labelledby="tabLink" hidden>
+          <label class="field" for="url">Video link</label>
+          <div class="linkrow">
+            <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/clip.mp4">
+            <button type="button" class="btn primary" id="check">Check</button>
+          </div>
+          <p class="fine">Works for a <b>direct video file link</b> whose server allows browser access. Page links (TikTok, YouTube, Instagram…) can't be read from a static page — you'll get an explanation and a way to import a file you saved.</p>
+          <div class="result" id="linkResult" hidden></div>
+        </div>
+
+        <div class="loaded" id="loadedCard" hidden>
+          <div>
+            <strong id="loadedName">clip.mp4</strong>
+            <span id="loadedMeta">—</span>
+          </div>
+          <button type="button" class="btn ghost" id="replace">Replace</button>
+        </div>
+        <div class="progress" id="linkProgress" hidden><div><i></i></div><span></span><button type="button" class="btn ghost small" data-cancel>Cancel</button></div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div class="panel" id="panel2" hidden>
+        <h1>Mark the overlay</h1>
+        <p class="lead">Scrub to a frame where the mark is visible, then drag the yellow box over it. Drag empty space to draw a new box; pull a corner to resize.</p>
+
+        <div class="card">
+          <h3>Suggest a region <span class="pill">estimate</span></h3>
+          <p class="fine">Samples frames on this device and looks for small edges that stay put while the picture changes. It can miss translucent, moving or animated marks and can flag static scenery. <b>Always check the box before applying.</b></p>
+          <button type="button" class="btn secondary block" id="detect">Find likely overlay</button>
+          <div class="progress" id="detectProgress" hidden><div><i></i></div><span></span><button type="button" class="btn ghost small" data-cancel>Cancel</button></div>
+          <div class="chips" id="suggestions" hidden></div>
+        </div>
+
+        <div class="card">
+          <h3>Or place it by hand</h3>
+          <div class="corners" role="group" aria-label="Quick placement">
+            <button type="button" class="btn secondary" data-corner="tl">↖ Top left</button>
+            <button type="button" class="btn secondary" data-corner="tr">Top right ↗</button>
+            <button type="button" class="btn secondary" data-corner="bl">↙ Bottom left</button>
+            <button type="button" class="btn secondary" data-corner="br">Bottom right ↘</button>
+          </div>
+          <div class="grow">
+            <button type="button" class="btn ghost" id="shrink" aria-label="Make box smaller">− Smaller</button>
+            <button type="button" class="btn ghost" id="grow" aria-label="Make box larger">+ Larger</button>
+            <button type="button" class="btn ghost" id="clearSel">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3 -->
+      <div class="panel" id="panel3" hidden>
+        <h1>Clean &amp; save</h1>
+        <p class="lead">Choose how the marked area is hidden, preview it, then export.</p>
+
+        <div class="card">
+          <h3>Effect</h3>
+          <div class="seg" role="radiogroup" aria-label="Effect">
+            <label><input type="radio" name="fx" value="blur" checked><span>Blur</span></label>
+            <label><input type="radio" name="fx" value="pixelate"><span>Pixelate</span></label>
+            <label><input type="radio" name="fx" value="cover"><span>Solid cover</span></label>
+          </div>
+          <div id="strengthRow">
+            <label class="field" for="strength">Strength <output id="strengthVal">50</output></label>
+            <input id="strength" type="range" min="10" max="100" value="50">
+          </div>
+          <div id="coverRow" hidden>
+            <label class="check"><input type="checkbox" id="autoColor" checked> Match surrounding colour</label>
+            <label class="field" for="color">Cover colour</label>
+            <input id="color" type="color" value="#101010">
+          </div>
+          <label class="check"><input type="checkbox" id="livePreview" checked> Preview effect on the video</label>
+          <p class="fine">This hides the mark; it can't recover the pixels underneath. Results are most natural on small marks over simple backgrounds.</p>
+        </div>
+
+        <div class="card">
+          <h3>Export</h3>
+          <label class="field" for="format">Format</label>
+          <select id="format"></select>
+          <p class="fine" id="formatNote"></p>
+          <label class="check"><input type="checkbox" id="withAudio" checked> Include audio</label>
+          <p class="fine">Export plays the clip once at normal speed while recording it, so it takes about as long as the video. Keep this tab open and visible.</p>
+          <div class="progress" id="exportProgress" hidden><div><i></i></div><span></span></div>
+        </div>
+
+        <div class="result ok" id="exportResult" hidden></div>
+      </div>
+
+      <div class="actionbar" id="actionbar">
+        <button type="button" class="btn secondary" id="back" hidden>Back</button>
+        <button type="button" class="btn primary grow1" id="next" disabled>Add a video to start</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <p>No account, no upload, no AI service. Only use videos you own or are allowed to edit, and respect creators' and platforms' terms. Hiding a mark is not the same as removing rights restrictions.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
